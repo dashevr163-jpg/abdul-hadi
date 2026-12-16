@@ -658,7 +658,8 @@
           <p class="note">Send me a message and it goes straight to my inbox.</p>
         </div>
       </div>
-      <form id="contact-form" class="contact-form" novalidate>
+      <form id="contact-form" class="contact-form" action="https://formsubmit.co/dashevr163@gmail.com" method="POST" novalidate>
+        <input type="hidden" name="_subject" value="New portfolio contact message">
         <div class="field">
           <label for="cf-name">Name</label>
           <input id="cf-name" name="name" type="text" required minlength="2" maxlength="80" autocomplete="name">
@@ -672,7 +673,7 @@
           <textarea id="cf-message" name="message" required minlength="5" maxlength="2000"></textarea>
         </div>
         <!-- Honeypot: invisible to people, bots fill it in -->
-        <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="hp" aria-hidden="true"><input type="text" name="_honey" tabindex="-1" autocomplete="off"></div>
         <button class="btn" type="submit">Send message</button>
         <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
       </form>
@@ -853,21 +854,24 @@
   }
   contactForm.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (!contactForm.reportValidity()) return;
     var submitBtn = contactForm.querySelector('button[type="submit"]');
-    var data = {};
-    new FormData(contactForm).forEach(function (v, k) { data[k] = v; });
+    var data = new URLSearchParams();
+    new FormData(contactForm).forEach(function (v, k) { data.append(k, v); });
 
-    setStatus('Sending\u2026 (the first message can take up to a minute if the server is waking up)');
+    setStatus('Sending your message\u2026');
     submitBtn.disabled = true;
 
-    fetchWithTimeout(API_URL + '/api/contact', {
+    fetchWithTimeout('https://formsubmit.co/ajax/dashevr163@gmail.com', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: data.toString()
     }, 60000)
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (body) {
-          if (!res.ok) throw new Error(body.error || 'Something went wrong. Please try again.');
+          if (!res.ok || String(body.success).toLowerCase() !== 'true') {
+            throw new Error(body.message || 'The email service could not accept your message. Please try again.');
+          }
         });
       })
       .then(function () {
@@ -876,7 +880,7 @@
       })
       .catch(function (err) {
         setStatus(err.name === 'AbortError' || err instanceof TypeError
-          ? 'Could not reach the server. Please try again in a moment.'
+          ? 'Could not reach the email service. Please try again in a moment.'
           : err.message, 'err');
       })
       .finally(function () { submitBtn.disabled = false; });
