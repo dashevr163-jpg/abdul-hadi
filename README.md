@@ -7,14 +7,15 @@ Everything runs from this one folder. No cloud accounts, no database server.
 
 1. **Install Node.js**: download the **LTS** version from https://nodejs.org and run the installer (keep clicking Next).
 2. **Unzip** this folder somewhere easy, e.g. your Desktop.
-3. **Start it**
+3. **Set up email notifications** (optional): copy `.env.example` to `.env`, then create a Google App Password for `dashevr163@gmail.com` and put it in `SMTP_PASS`. Keep `.env` private; it is ignored by Git. Messages are still saved in the admin inbox if email is not configured.
+4. **Start it**
    - **Windows:** double-click `start.bat`.
    - **Any computer:** open a terminal inside the folder (Windows: click the folder's address bar, type `cmd`, press Enter. Mac: right-click the folder > New Terminal at Folder) and run:
      ```
      npm install
      npm start
      ```
-4. **Open** http://localhost:3000
+5. **Open** http://localhost:3000
 
 Admin page: http://localhost:3000/admin.html
 Login: `admin@example.com` / `admin12345`
@@ -39,6 +40,8 @@ To stop the server press `Ctrl + C`.
 | Database | `data/portfolio.db` | SQLite file with `projects`, `messages`, `admins` tables (created automatically) |
 
 API routes: `GET /api/projects`, `POST /api/contact`, `POST /api/auth/login`, plus admin-only routes to manage projects and messages.
+
+Contact-form messages are stored in SQLite and emailed to `MAIL_TO` (defaults to `dashevr163@gmail.com`) when SMTP is configured. For Gmail, turn on 2-Step Verification and create an App Password in your Google Account security settings. Use that App Password as `SMTP_PASS`; do not use or share your regular Gmail password.
 
 ## Show it on another device
 

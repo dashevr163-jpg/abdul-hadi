@@ -1,10 +1,13 @@
 // Simple full-stack portfolio server: Express (API + website) + SQLite (database file)
+require('dotenv').config();
+
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const nodemailer = require('nodemailer');
 
 let DatabaseSync;
 try {
@@ -18,6 +21,19 @@ const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@example.com').toLowerCase();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin12345';
+const SMTP_HOST = process.env.SMTP_HOST;
+const SMTP_PORT = Number(process.env.SMTP_PORT || 465);
+const SMTP_USER = process.env.SMTP_USER;
+const SMTP_PASS = process.env.SMTP_PASS;
+const MAIL_TO = process.env.MAIL_TO || 'dashevr163@gmail.com';
+const mailTransport = SMTP_HOST && SMTP_USER && SMTP_PASS
+  ? nodemailer.createTransport({
+    host: SMTP_HOST,
+    port: SMTP_PORT,
+    secure: SMTP_PORT === 465,
+    auth: { user: SMTP_USER, pass: SMTP_PASS }
+  })
+  : null;
 
 // ---------- Database (a single file: data/portfolio.db, created automatically) ----------
 fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
@@ -150,7 +166,7 @@ app.delete('/api/projects/:id', requireAuth, (req, res) => {
 });
 
 // Contact messages (public submit, admin read)
-app.post('/api/contact', limit(20, 15 * 60 * 1000), (req, res) => {
+app.post('/api/contact', limit(20, 15 * 60 * 1000), async (req, res) => {
   const { name, email, message, website } = req.body || {};
   if (website) return res.json({ success: true }); // honeypot: bots fill the hidden field
   if ([name, email, message].some((v) => typeof v !== 'string')) {
@@ -159,8 +175,27 @@ app.post('/api/contact', limit(20, 15 * 60 * 1000), (req, res) => {
   if (name.trim().length < 2 || name.trim().length > 80) return res.status(400).json({ error: 'Please enter your name' });
   if (!EMAIL_RE.test(email.trim()) || email.length > 120) return res.status(400).json({ error: 'Please enter a valid email' });
   if (message.trim().length < 5 || message.trim().length > 2000) return res.status(400).json({ error: 'Message must be 5 to 2000 characters' });
+  const cleanName = name.trim();
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanMessage = message.trim();
   db.prepare('INSERT INTO messages (name, email, message) VALUES (?, ?, ?)')
-    .run(name.trim(), email.trim().toLowerCase(), message.trim());
+    .run(cleanName, cleanEmail, cleanMessage);
+  if (!mailTransport) {
+    console.error('Contact message saved, but SMTP is not configured.');
+    return res.status(503).json({ error: 'Your message was saved, but email notifications are not configured yet.' });
+  }
+  try {
+    await mailTransport.sendMail({
+      from: `"Abdul Hadi Portfolio" <${SMTP_USER}>`,
+      to: MAIL_TO,
+      replyTo: cleanEmail,
+      subject: `Portfolio message from ${cleanName}`,
+      text: `Name: ${cleanName}\nEmail: ${cleanEmail}\n\n${cleanMessage}`
+    });
+  } catch (err) {
+    console.error('Contact message saved, but email delivery failed:', err);
+    return res.status(502).json({ error: 'Your message was saved, but its email notification could not be sent.' });
+  }
   res.status(201).json({ success: true });
 });
 app.get('/api/contact', requireAuth, (req, res) => {
@@ -190,6 +225,6 @@ app.listen(PORT, () => {
   console.log('\n  Portfolio is running!\n');
   console.log(`  Website:  http://localhost:${PORT}`);
   console.log(`  Admin:    http://localhost:${PORT}/admin.html`);
-  console.log(`  Login:    ${ADMIN_EMAIL}  /  ${ADMIN_PASSWORD}`);
+  console.log(`  Admin email: ${ADMIN_EMAIL}`);
   console.log('\n  Press Ctrl + C to stop.\n');
 });
