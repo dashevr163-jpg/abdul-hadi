@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Portfolio Admin</title>
+<style>
+  :root { --bg:#e2e8e2; --card:#f1f3ee; --fg:#262924; --muted:#60675f; --line:#c4cdc4; --accent:#f3b51b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#181b18; --card:#232823; --fg:#eff2ec; --muted:#a9b0a7; --line:#3d453d; } }
+  * { box-sizing: border-box; }
+  body { background:var(--bg); color:var(--fg); font-family:"DM Sans",system-ui,sans-serif; max-width:820px; margin:0 auto; padding:24px 16px 64px; line-height:1.5; }
+  h1,h2,h3 { margin:0; }
+  input,textarea,select { font:inherit; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; width:100%; margin:4px 0; }
+  button { font:inherit; font-weight:700; cursor:pointer; border:1px solid var(--accent); background:var(--accent); color:#262924; border-radius:999px; padding:8px 18px; }
+  button.ghost { background:transparent; color:var(--fg); border-color:var(--line); }
+  button.danger { background:transparent; color:#d64533; border-color:#d64533; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin:10px 0; }
+  .unread { border-left:5px solid var(--accent); }
+  .row { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .actions { display:flex; gap:8px; margin-top:8px; }
+  small { color:var(--muted); }
+  #err { color:#d64533; font-weight:600; min-height:1.5em; }
+  .top { margin-bottom:20px; }
+  a { color:inherit; }
+</style>
+</head>
+<body>
+<div class="top row">
+  <h1>Portfolio Admin</h1>
+  <a href="/">&larr; View site</a>
+</div>
+
+<div id="login" class="card">
+  <h2>Log in</h2>
+  <input id="email" type="email" placeholder="Email" autocomplete="username">
+  <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+  <div class="actions"><button id="loginBtn">Log in</button></div>
+</div>
+
+<div id="app" hidden>
+  <div class="row"><h2>Messages</h2><button class="ghost" id="logout">Log out</button></div>
+  <div id="messages"></div>
+
+  <h2 style="margin-top:32px">Projects</h2>
+  <div id="projects"></div>
+
+  <div class="card">
+    <h3>Add a project</h3>
+    <input id="pTitle" placeholder="Title">
+    <textarea id="pDesc" rows="3" placeholder="Description"></textarea>
+    <input id="pTools" placeholder="Tools (comma separated)">
+    <select id="pStatus"><option>In progress</option><option>Complete</option></select>
+    <input id="pLink" placeholder="Link (optional, starts with https://)">
+    <div class="actions"><button id="addProject">Add project</button></div>
+  </div>
+</div>
+<p id="err" role="alert"></p>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var token = sessionStorage.getItem('token');
+function showErr(e) { $('err').textContent = e ? (e.message || e) : ''; }
+function el(tag, text, cls) { var n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
+
+async function api(path, opts) {
+  opts = opts || {};
+  var res = await fetch(path, Object.assign({}, opts, {
+    headers: Object.assign({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, opts.headers || {})
+  }));
+  var data = await res.json().catch(function () { return {}; });
+  if (res.status === 401) logout();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+function logout() {
+  sessionStorage.removeItem('token'); token = null;
+  $('app').hidden = true; $('login').hidden = false;
+}
+
+$('loginBtn').onclick = async function () {
+  try {
+    showErr();
+    var res = await fetch('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: $('email').value, password: $('password').value })
+    });
+    var data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    token = data.token; sessionStorage.setItem('token', token);
+    $('password').value = '';
+    start();
+  } catch (e) { showErr(e); }
+};
+$('password').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('loginBtn').click(); });
+$('logout').onclick = logout;
+
+async function loadMessages() {
+  var box = $('messages'); box.textContent = '';
+  var msgs = await api('/api/contact');
+  if (!msgs.length) box.appendChild(el('p', 'No messages yet.'));
+  msgs.forEach(function (m) {
+    var c = el('div', '', 'card' + (m.read ? '' : ' unread'));
+    c.appendChild(el('strong', m.name));
+    c.appendChild(el('small', ' \u00b7 ' + m.email + ' \u00b7 ' + new Date(m.createdAt).toLocaleString()));
+    c.appendChild(el('p', m.message));
+    var row = el('div', '', 'actions');
+    if (!m.read) {
+      var r = el('button', 'Mark read', 'ghost');
+      r.onclick = async function () { await api('/api/contact/' + m.id + '/read', { method: 'PATCH' }); loadMessages(); };
+      row.appendChild(r);
+    }
+    var d = el('button', 'Delete', 'danger');
+    d.onclick = async function () { if (confirm('Delete this message?')) { await api('/api/contact/' + m.id, { method: 'DELETE' }); loadMessages(); } };
+    row.appendChild(d); c.appendChild(row); box.appendChild(c);
+  });
+}
+
+async function loadProjects() {
+  var box = $('projects'); box.textContent = '';
+  var list = await (await fetch('/api/projects')).json();
+  list.forEach(function (p) {
+    var c = el('div', '', 'card');
+    c.appendChild(el('strong', p.title));
+    c.appendChild(el('small', ' \u00b7 ' + p.status));
+    c.appendChild(el('p', p.description));
+    var row = el('div', '', 'actions');
+    var d = el('button', 'Delete', 'danger');
+    d.onclick = async function () { if (confirm('Delete ' + p.title + '?')) { await api('/api/projects/' + p.id, { method: 'DELETE' }); loadProjects(); } };
+    row.appendChild(d); c.appendChild(row); box.appendChild(c);
+  });
+}
+
+$('addProject').onclick = async function () {
+  try {
+    showErr();
+    await api('/api/projects', { method: 'POST', body: JSON.stringify({
+      title: $('pTitle').value, description: $('pDesc').value, status: $('pStatus').value,
+      link: $('pLink').value, tools: $('pTools').value
+    })});
+    ['pTitle', 'pDesc', 'pTools', 'pLink'].forEach(function (i) { $(i).value = ''; });
+    loadProjects();
+  } catch (e) { showErr(e); }
+};
+
+async function start() {
+  try { await Promise.all([loadMessages(), loadProjects()]); $('login').hidden = true; $('app').hidden = false; }
+  catch (e) { showErr(e); }
+}
+if (token) start();
+</script>
+</body>
+</html>

@@ -1,43 +1,61 @@
-# Portfolio Backend
+# Abdul Hadi Portfolio: simple full-stack version
 
-Express + MongoDB API for Abdul Hadi's portfolio.
+**Stack:** HTML/CSS/JS (frontend) + Node.js & Express (backend API) + SQLite (database file).
+Everything runs from this one folder. No cloud accounts, no database server.
 
-**Features:** contact form API (validation, honeypot, rate limiting, optional email), projects API (public read, admin write), JWT admin login, message inbox.
+## Setup (about 10 minutes)
 
-## Run locally
+1. **Install Node.js**: download the **LTS** version from https://nodejs.org and run the installer (keep clicking Next).
+2. **Unzip** this folder somewhere easy, e.g. your Desktop.
+3. **Start it**
+   - **Windows:** double-click `start.bat`.
+   - **Any computer:** open a terminal inside the folder (Windows: click the folder's address bar, type `cmd`, press Enter. Mac: right-click the folder > New Terminal at Folder) and run:
+     ```
+     npm install
+     npm start
+     ```
+4. **Open** http://localhost:3000
 
-1. `npm install`
-2. Create a free cluster at https://www.mongodb.com/atlas, then copy the connection string.
-3. `cp .env.example .env` and fill in `MONGO_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
-   Generate a secret with: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
-4. `npm run seed` (creates your admin login and adds CUE SMS / CUE ZONE)
-5. `npm run dev` then open http://localhost:3000
+Admin page: http://localhost:3000/admin.html
+Login: `admin@example.com` / `admin12345`
 
-## API
+To stop the server press `Ctrl + C`.
 
-| Method | Route | Access |
+## Demo script (5 minutes)
+
+1. Show the portfolio. Point out the Projects section: "These cards come from the database through my API."
+2. Scroll to **Let's connect**, send a test message. It shows a success message.
+3. Open `/admin.html`, log in, and show the message you just sent arriving. Mark it read, then delete it.
+4. In the admin page, **add a new project**. Refresh the portfolio and show it appearing live.
+5. Delete the test project.
+
+## How it works (what to tell the owner)
+
+| Part | File | Job |
 |---|---|---|
-| GET | /api/projects | Public |
-| POST / PUT / DELETE | /api/projects[/:id] | Admin |
-| POST | /api/contact | Public (5 per 15 min per IP) |
-| GET | /api/contact | Admin |
-| PATCH | /api/contact/:id/read | Admin |
-| DELETE | /api/contact/:id | Admin |
-| POST | /api/auth/login | Public (10 per 15 min per IP) |
+| Frontend | `public/index.html` | The portfolio page. Loads projects and submits the contact form using `fetch()` |
+| Admin UI | `public/admin.html` | Private dashboard for messages and projects |
+| Backend | `server.js` | REST API: validation, login (bcrypt + JWT), rate limiting, spam trap |
+| Database | `data/portfolio.db` | SQLite file with `projects`, `messages`, `admins` tables (created automatically) |
 
-## Connect your portfolio
+API routes: `GET /api/projects`, `POST /api/contact`, `POST /api/auth/login`, plus admin-only routes to manage projects and messages.
 
-1. Copy `frontend/portfolio-api.js` into your portfolio repo, set `API_URL`, and add `<script src="portfolio-api.js" defer></script>` before `</body>`.
-2. Paste `frontend/contact-section.html` into `index.html`, and swap your project cards for `<div id="project-list"></div>`.
-3. Put `frontend/admin.html` in your portfolio repo too (set `API_URL`). Visit `/admin.html` to read messages and manage projects.
+## Show it on another device
 
-## Deploy (Render)
+Make sure both devices are on the same Wi-Fi, find your computer's IP address, and open `http://YOUR-IP:3000` on the other device.
 
-1. Push this folder to its own GitHub repo (`.env` is git-ignored, so secrets stay private).
-2. On https://render.com create a **Web Service** from the repo. Build command: `npm install`. Start command: `npm start`.
-3. Add the environment variables from `.env.example` in Render's dashboard. Set `ALLOWED_ORIGINS` to `https://dashevr163-jpg.github.io`.
-4. In MongoDB Atlas, under Network Access, allow Render to connect (0.0.0.0/0 works for a free-tier project).
-5. Run `npm run seed` once (Render Shell, or locally with the production `MONGO_URI`).
-6. Set `API_URL` in your frontend files to the Render URL and push to GitHub Pages.
+## Reset everything
 
-Note: Render's free tier sleeps after inactivity, so the first request can take ~30 seconds.
+Stop the server and delete the `data` folder. It is recreated on the next start.
+
+## Change the admin password
+
+Stop the server, delete the `data` folder, then start with your own values.
+- Windows (cmd): `set ADMIN_EMAIL=you@mail.com && set ADMIN_PASSWORD=MyStrongPass1 && npm start`
+- Mac/Linux: `ADMIN_EMAIL=you@mail.com ADMIN_PASSWORD=MyStrongPass1 npm start`
+
+## Troubleshooting
+
+- **"node is not recognized":** close and reopen the terminal after installing Node.js.
+- **"Your Node.js is too old":** install the latest LTS from nodejs.org.
+- **Port 3000 already in use:** run with a different port, e.g. `set PORT=3001 && npm start`, then open that port.
